@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.39">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Олег Прилуцький">
+<meta name="dcterms.date" content="2026-05-14">
+
+<title>Основи просторової статистики: аналіз точкових процесів в R</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="spatstat_mk_files/libs/clipboard/clipboard.min.js"></script>
+<script src="spatstat_mk_files/libs/quarto-html/quarto.js"></script>
+<script src="spatstat_mk_files/libs/quarto-html/popper.min.js"></script>
+<script src="spatstat_mk_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="spatstat_mk_files/libs/quarto-html/anchor.min.js"></script>
+<link href="spatstat_mk_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="spatstat_mk_files/libs/quarto-html/quarto-syntax-highlighting-e26003cea8cd680ca0c55a263523d882.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="spatstat_mk_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="spatstat_mk_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="spatstat_mk_files/libs/bootstrap/bootstrap-973236bd072d72a04ee9cd82dcc9cb29.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body>
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul class="collapse">
+  <li><a href="#різновиди-просторової-статистики" id="toc-різновиди-просторової-статистики" class="nav-link active" data-scroll-target="#різновиди-просторової-статистики"><span class="header-section-number">1</span> Різновиди просторової статистики</a></li>
+  <li><a href="#аналіз-просторового-розміщення-точкових-подій" id="toc-аналіз-просторового-розміщення-точкових-подій" class="nav-link" data-scroll-target="#аналіз-просторового-розміщення-точкових-подій"><span class="header-section-number">2</span> Аналіз просторового розміщення точкових подій</a>
+  <ul class="collapse">
+  <li><a href="#оцінка-інтенсивності" id="toc-оцінка-інтенсивності" class="nav-link" data-scroll-target="#оцінка-інтенсивності"><span class="header-section-number">2.1</span> Оцінка інтенсивності</a></li>
+  <li><a href="#оцінка-стаціонарності" id="toc-оцінка-стаціонарності" class="nav-link" data-scroll-target="#оцінка-стаціонарності"><span class="header-section-number">2.2</span> Оцінка стаціонарності</a></li>
+  <li><a href="#перевірка-гіпотези-про-complete-spatial-randomness-crs" id="toc-перевірка-гіпотези-про-complete-spatial-randomness-crs" class="nav-link" data-scroll-target="#перевірка-гіпотези-про-complete-spatial-randomness-crs"><span class="header-section-number">2.3</span> Перевірка гіпотези про Complete Spatial Randomness (CRS)</a></li>
+  <li><a href="#порівняння-груп" id="toc-порівняння-груп" class="nav-link" data-scroll-target="#порівняння-груп"><span class="header-section-number">2.4</span> Порівняння груп</a></li>
+  </ul></li>
+  <li><a href="#підсумуємо" id="toc-підсумуємо" class="nav-link" data-scroll-target="#підсумуємо"><span class="header-section-number">3</span> Підсумуємо</a></li>
+  <li><a href="#корисні-посилання" id="toc-корисні-посилання" class="nav-link" data-scroll-target="#корисні-посилання"><span class="header-section-number">4</span> Корисні посилання</a></li>
+  </ul>
+</nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Основи просторової статистики: аналіз точкових процесів в R</h1>
+<p class="subtitle lead">Доповідь-демонстрація на семінарі <em>ГІС та заповдні території - 2025</em> (21-24 липня 2025 р., Київ, Україна).</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Олег Прилуцький </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">May 14, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="різновиди-просторової-статистики" class="level1" data-number="1">
+<h1 data-number="1"><span class="header-section-number">1</span> Різновиди просторової статистики</h1>
+<p>Просторова статистика охоплює методи, у яких випадкова змінна <span class="math inline">\(Z\)</span> пов’язана з показником, що змінюється у просторі. Ця група методів покликана відповісти на запитання, чи є значущими закономірності розподілу певної змінної у просторі. Залежно від того, ця змінна кількісна (напр., вмісту важких металів у верхньому шарі ґрунту) чи якісна (скажімо, факт трапляння певного біологічного виду в певній точці), виділяють два головних напрямки просторової статистики: <strong>геостатистичний аналіз</strong> (geostatistics) та <strong>аналіз просторового розміщення точок</strong> (spatial point patterns).</p>
+<p>У першому випадку дослідник часто самостійно планує точки, у яких проводитиме заміри кількісного показника. Наочний приклад — розвідка корисних копалин, коли місця взяття зразків плануються наперед. Отримані фактичні (вибіркові, бо йдеться про вибірку) значення просторової змінної <span class="math inline">\(z(x)\)</span> розглядаються як можливі реалізації випадкової функції <span class="math inline">\(Z(x)\)</span>.</p>
+<p>У другому випадку також аналізують властивості певної ділянки простору за вибірковими даними, отриманими в різних її точках, однак розташування цих точок задається не дослідником, а випадково визначається певним природним “механізмом” (наприклад, кількість яєць у гнізді можна порахувати лише там, де є гніздо). Незалежно від того, чи можна описати просторову подію кількісно (як от кількість яєць у гнізді), чи лише якісно (факт трапляння певного виду в певному місці), досліджуване явище трактується як незалежний від спостерігача процес, що генерує потік дискретних подій. Про властивості цього процесу можна судити за характером розміщення ансамблю точок, які відповідають подіям, на координатній сітці — тобто за їх <strong>просторовим розподілом</strong>.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="./figs/geostat_vs_spatprocess.jpg" class="img-fluid figure-img"></p>
+<figcaption>Точкові процеси (ліовруч) vs.&nbsp;геостатистика (праворуч)</figcaption>
+</figure>
+</div>
+<p>У цьому майтер-класі ми розглянемо саме просторові точкові процеси, статистична перевірка яких відбувається на основі превірки гіпотези про відповідність заданій моделі просторового розподілу.</p>
+<p>Основні типи просторового розподілу:</p>
+<ul>
+<li><p>регулярний;</p></li>
+<li><p>агрегований (груповий, кластерний);</p></li>
+<li><p>повністю випадковий (CSR, Complete Spatial Randomness).</p></li>
+</ul>
+<p>Часом також виділяють <em>неоднорідний випадковий</em> розподіл.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="./figs/spp3options.jpg" class="img-fluid figure-img"></p>
+<figcaption>Типи просторового розподілу</figcaption>
+</figure>
+</div>
+<p>Про що нам говорить характер просторового розподілу подій? Розглянемо на прикладі. Ви увійши до вагону метро. Як і інші пасажири, ви маєте можливість стати (чи сісти) де вам заманеться. Ця ваша можливість (обрати бажане місце перебування у вагоні) є <em>просторовим точковим процесом</em>, а те місце, яке ви фактично займете — його <em>реалізацією</em> за конкретних обставин.</p>
+<p>Якими міркуваннями ви керуватиметеся, щоб обрати місце? Ближче до виходу? В затишному закутку наприкінці вагону? По самому центру, широко розклавши ноги в проході? Ваші індивідуальні риси визначатимуть це. Однак припустімо, що ви у вагоні не самі. Третина можливих місць вже зайнята іншими пасажирами. Просто біля входу скупчилася гучна компанія молодих людей — вочевидь, друзів, що повертаються з гулянки. А у дальній частині вагона примостився на лаві безхатько, поширюючи специфічний аромат. Як це вплине на ваш вибір місця? Вочевидь, бажання уникнути сусідства з джерелом неприємного запаху чи галасливою компанією незнайомих людей змушуватиме вас внести корективи у ваші звичні уподобання щодо місць у вагоні — просторова подія вашого розташування <em>уникатиме</em> інші просторові події. Напроти, якщо ви раптово зустрінете у вагоні своїх друзів, є шанс, що ви навмисне займете місце поруч із ними, тож відбуватиметься взаємне тяжіння (<em>агрегація</em>) окремих просторових подій. Відтак, характер реалізації просторового точкового процесу (вашого розташування у вагоні) багато говоритиме про вас та події довкола. Якщо ж врахувати всіх пасажирів, то їх взаємне розташування говоритиме про те, чи є якийсь один або кілька факторів, достатньо вагомих, щоб впливати на <strong>всі</strong> обʼєкти у вагоні одразу.</p>
+<p>Щоб перевірити це припущення, ми, за звичаєм ймовірнісної статистики, йдемо від зворотного: перевіряємо, чи раптом не розташовані реалізації окремих просторових подій суто випадково. Така гіпотеза називається <em>Complete Spatial Randomness (CSR)</em>. Перевірку гіпотези про наявність CSR переважно здійснюють на основі імітації однорідним пуассонівським процесом, тобто <em>перевіряють умову, що кількість точок у будь-якій із непересічних ділянок простору W є незалежною випадковою величиною</em>.</p>
+</section>
+<section id="аналіз-просторового-розміщення-точкових-подій" class="level1" data-number="2">
+<h1 data-number="2"><span class="header-section-number">2</span> Аналіз просторового розміщення точкових подій</h1>
+<p>Розглянемо приклад, запозичений із семінару Неллі Чижикової (2012) на конференції “Відкриті ГІС!”. Приклад описує ділянку 10 на 10 м, де закартовано всі вегетативні особини рослини <a href="https://uk.wikipedia.org/wiki/%D0%93%D0%BE%D1%80%D0%B8%D1%86%D0%B2%D1%96%D1%82_%D0%B2%D0%B5%D1%81%D0%BD%D1%8F%D0%BD%D0%B8%D0%B9">горицвіту весняного <em>Adonis vernalis</em> L.</a> Факт трапляння рослини в певному місці на ділянці буде нашою “просторовою подією”.</p>
+<p>Ми будемо користуватися бібліотекою <code>spatstat</code> для мови програмування та аналізу даних R.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># install.packages("spatstat") # розкоментувати й виконати, якщо не інстальовано</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(spatstat) <span class="co"># підключити біблоітеку</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Завантажимо дані з текстового файлу</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>plot_13 <span class="ot">&lt;-</span> <span class="fu">read.table</span>(<span class="at">file =</span> <span class="st">"data.txt"</span>, <span class="at">header =</span> T, <span class="at">sep =</span> <span class="st">"</span><span class="sc">\t</span><span class="st">"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Розглянемо структуру даних. Таблиця спостережень містить просторові координати точок <em>x</em> та <em>y</em>, де були знайдені квутнучі рослини <em>Adonis vernalis</em> L., кількість квіток <em>blossoms</em>, а також віковий фактор <em>age</em>, який набуває значень <em>gene</em> (генеративний) і <em>pre</em> (ювенільний).</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(plot_13)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    x   y  age blossoms
+1 0.1 5.1 gene        2
+2 0.1 6.8 gene        1
+3 0.2 1.8 gene        1
+4 0.2 7.2 gene        6
+5 0.2 8.2 gene        3
+6 0.3 5.5 gene        2</code></pre>
+</div>
+</div>
+<p>Зʼясуємо розміри ділянки за осями Х та Y, та створимо просторовий обʼєкт <code>ppp_object</code>. За допомогою функції <code>ppp()</code> з пакету <code>spatstat</code> створимо об’єкт типу <code>ppp</code> (point pattern), що містить усю необхідну інформацію для подальшого аналізу.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>xmin <span class="ot">&lt;-</span> <span class="fu">floor</span>(<span class="fu">min</span>(plot_13<span class="sc">$</span>x))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>xmax <span class="ot">&lt;-</span> <span class="fu">ceiling</span>(<span class="fu">max</span>(plot_13<span class="sc">$</span>x))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>ymin <span class="ot">&lt;-</span> <span class="fu">floor</span>(<span class="fu">min</span>(plot_13<span class="sc">$</span>y))</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>ymax <span class="ot">&lt;-</span> <span class="fu">ceiling</span>(<span class="fu">max</span>(plot_13<span class="sc">$</span>y))</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>ppp_object <span class="ot">&lt;-</span> <span class="fu">ppp</span>(</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">x =</span> plot_13<span class="sc">$</span>x, <span class="at">y =</span> plot_13<span class="sc">$</span>y,        <span class="co"># координати</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">marks =</span> <span class="fu">as.factor</span>(plot_13<span class="sc">$</span>age),      <span class="co"># марки</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">window =</span> <span class="fu">owin</span>(                       <span class="co"># вікно</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(xmin, xmax), <span class="fu">c</span>(ymin, ymax),        <span class="co"># межі вікна</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">unitname =</span> <span class="fu">c</span>(<span class="st">"metre"</span>, <span class="st">"metres"</span>)      <span class="co"># одиниці виміру</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Просторовий обʼєкт є набором повʼязаних матриць, що зберігають інформацію про координати просторових подій, їх кількість, одиниці виміру, та конфігурацію ділянки.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">str</span>(ppp_object)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>List of 6
+ $ window    :List of 4
+  ..$ type  : chr "rectangle"
+  ..$ xrange: num [1:2] 0 10
+  ..$ yrange: num [1:2] 0 10
+  ..$ units :List of 3
+  .. ..$ singular  : chr "metre"
+  .. ..$ plural    : chr "metres"
+  .. ..$ multiplier: num 1
+  .. ..- attr(*, "class")= chr "unitname"
+  ..- attr(*, "class")= chr "owin"
+ $ n         : int 147
+ $ x         : num [1:147] 0.1 0.1 0.2 0.2 0.2 0.3 0.3 0.3 0.3 0.3 ...
+ $ y         : num [1:147] 5.1 6.8 1.8 7.2 8.2 5.5 6.5 6.8 7.1 8.5 ...
+ $ markformat: chr "vector"
+ $ marks     : Factor w/ 2 levels "gene","pre": 1 1 1 1 1 1 1 1 1 1 ...
+ - attr(*, "class")= chr "ppp"</code></pre>
+</div>
+</div>
+<p>Аналіз зазвичай складається з трьох етапів:</p>
+<ol type="1">
+<li><p>Візузальна розвідка (побудова карт);</p></li>
+<li><p>Оцінка властивостей точкового процесу, наприклад, <em>інтенсивності</em>;</p></li>
+<li><p>Перевірка гіпотези про повну просторову випадковість (CSR);</p></li>
+<li><p>Якщо виявляється значуще відхилення від CSR, заучаються різні моделі просторових точкових процесів для виявлення прихованих закономірностей, що визначають просторовий розподіл подій.</p></li>
+</ol>
+<section id="оцінка-інтенсивності" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="оцінка-інтенсивності"><span class="header-section-number">2.1</span> Оцінка інтенсивності</h2>
+<p>У найпростішому випадку, якщо <em>a priori</em> відомом або очікується, що інстенсивність процесу є константою <span class="math inline">\((λ(x) ≡ λ)\)</span>, її можна оцінити як кількість подій точкового паттерна (<span class="math inline">\(n\)</span>), розділене на площу області S <span class="math inline">\(S (A_{\text{S}})\)</span>:</p>
+<p><span class="math display">\[\lambda = \frac{n}{A_{\text{S}}}\]</span></p>
+<section id="метод-квадратів" class="level3">
+<h3 class="anchored" data-anchor-id="метод-квадратів">Метод квадратів</h3>
+<p>Найпростіший спосіб графічно показати характер розміщення точок — нанести їх на сітку квадратів. Вибрати оптимальні розміри комірки сітки на ділянці <span class="math inline">\(A = 100 м²\)</span> і загальній кількості точок <span class="math inline">\(N = 126\)</span> можна, наприклад, за допомогою емпіричного “правила великого пальця”, де сторона квадрата: <span class="math inline">\(L\)</span>:</p>
+<p><span class="math display">\[L = \sqrt{\frac{2 \times 100}{126}} = 1.17 m\]</span></p>
+<p>Емпіричні частоти в кожному <span class="math inline">\(k\)</span>-му квадраті при справедливості гіпотези про випадкове розміщення точок статистично значуще не відрізняються від теоретичних частот розподілу Пуассона:</p>
+<p><span class="math display">\[Np_k = N \cdot \frac{l^k \cdot e^{-l}}{k!}\]</span></p>
+<p>Тут оцінкою інтенсивності процесу <span class="math inline">\(l\)</span> є середня кількість точок на одиницю площі:</p>
+<p><span class="math display">\[\lambda = \frac{n_{\text{pois}}(k) \cdot N}{A}\]</span></p>
+<p>На рисунку нижче кружечками позначені квітучі (age = gene), а трикутниками — недозрілі рослини (age = pre). Перевірку гіпотези про рівність емпіричних і теоретичних імовірностей <span class="math inline">\(H0: p = p_{\text{pois}}\)</span> виконують, наприклад, за допомогою критерію узгодженості <span class="math inline">\(χ²\)</span>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>A <span class="ot">&lt;-</span> <span class="fu">area.owin</span>(ppp_object<span class="sc">$</span>window) <span class="co"># площа ділянки</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>N <span class="ot">&lt;-</span> ppp_object<span class="sc">$</span>n                 <span class="co"># кількість точок</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>L <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="dv">2</span><span class="sc">*</span>A<span class="sc">/</span>N)  <span class="co"># сторона однієї комірки, щоб у них потрапляло в середньому по 2 точки</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>quadnum <span class="ot">&lt;-</span> <span class="fu">round</span>(<span class="dv">10</span><span class="sc">/</span>L) <span class="co"># скільки комірок вміститься на ділянці 10 × 10 м?</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>ppp_quadrats<span class="ot">&lt;-</span><span class="fu">quadrats</span>(ppp_object, <span class="at">nx =</span> quadnum, <span class="at">ny =</span> quadnum) <span class="co"># підрахуємо кількість точок у комірках</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>quadcount <span class="ot">&lt;-</span> <span class="fu">quadratcount</span>(ppp_object, <span class="at">tess =</span> ppp_quadrats)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># округлимо до 1 десяткового знака</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>quadcount <span class="ot">&lt;-</span> <span class="fu">round</span>(quadcount, <span class="dv">1</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="co"># відобразимо кількість точок у квадратах</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co"># обчислимо центри комірок</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>xgrid <span class="ot">&lt;-</span> <span class="fu">quadrats</span>(ppp_object, <span class="at">nx =</span> quadnum, <span class="at">ny =</span> quadnum)<span class="sc">$</span>xgrid</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>ygrid <span class="ot">&lt;-</span> <span class="fu">quadrats</span>(ppp_object, <span class="at">nx =</span> quadnum, <span class="at">ny =</span> quadnum)<span class="sc">$</span>ygrid</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="fu">image</span>(xgrid, ygrid, </span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>      <span class="fu">t</span>(quadcount[<span class="fu">order</span>(<span class="dv">1</span><span class="sc">:</span>quadnum, <span class="at">decreasing =</span> T), ]),</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>      <span class="at">col =</span> <span class="fu">colorRampPalette</span>(<span class="fu">c</span>(<span class="st">"white"</span>, <span class="st">"green"</span>))(<span class="dv">15</span>),</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>      <span class="at">axes =</span> F, <span class="at">asp =</span> <span class="dv">1</span>, <span class="at">xlab =</span> <span class="st">""</span>, <span class="at">ylab =</span> <span class="st">""</span>, </span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>      <span class="at">main =</span> <span class="st">"Кількість точок у квадратах"</span>)</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(quadcount, <span class="at">add=</span>T, <span class="at">cex=</span><span class="fl">0.7</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="dv">2</span>, <span class="at">las =</span> <span class="dv">1</span>, <span class="at">pos =</span> <span class="dv">0</span>, <span class="at">at =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">2</span>), <span class="at">cex.axis=</span><span class="dv">1</span>)</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="dv">1</span>, <span class="at">las =</span> <span class="dv">1</span>, <span class="at">pos =</span> <span class="dv">0</span>, <span class="at">at =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">2</span>), <span class="at">cex.axis=</span><span class="dv">1</span>)</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="dv">3</span>, <span class="at">pos =</span> <span class="dv">10</span>, <span class="at">at =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">2</span>), <span class="at">labels =</span> F, <span class="at">cex.axis=</span><span class="dv">1</span>)</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="dv">4</span>, <span class="at">pos =</span> <span class="dv">10</span>, <span class="at">at =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">10</span>, <span class="dv">2</span>), <span class="at">labels =</span> F, <span class="at">cex.axis=</span><span class="dv">1</span>)</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="co"># додаємо точки</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(ppp_object, <span class="at">which.marks =</span> <span class="st">"age"</span>, <span class="at">chars =</span> <span class="fu">c</span>(<span class="dv">19</span>, <span class="dv">24</span>), <span class="at">cex =</span> <span class="fl">0.7</span>, <span class="at">add =</span> T)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/plants%20across%20squares-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="метод-ядерної-апроксимації" class="level3">
+<h3 class="anchored" data-anchor-id="метод-ядерної-апроксимації">Метод ядерної апроксимації</h3>
+<p>Процедури згладжування ядерними функціями є основним інструментом побудови карт локальних щільностей, за допомогою яких здійснюють візуальний аналіз просторової неоднорідності розподілу популяцій біологічних видів та інших змінних.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="./figs/kernel_fun.png" class="img-fluid figure-img"></p>
+<figcaption>Принцип обчислення ядерної функції у ковзному вікні</figcaption>
+</figure>
+</div>
+<p>Виконаємо побудову поверхні інтерполяції щільності точок із використанням радіальних гаусових ядерних функцій. Плаваюче “вікно” сканує всю просторову область і сумує внески точок у прилеглі околиці поточного положення курсора. Гладкість отриманої поверхні інтерполяції залежить від ширини вікна (bandwidth), яку можна попередньо оцінити за емпіричними формулами або знайти автоматично шляхом крос-перевірки. Інтенсивність процесу, що породжує розміщення точок gene, показано на рисунку:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># виділимо генеративні особини</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>gene_ppp <span class="ot">&lt;-</span> ppp_object[ppp_object<span class="sc">$</span>marks <span class="sc">==</span> <span class="st">"gene"</span>]</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># обчислимо розмір ковзного вікна, bandwidth за правилом Сільвермана</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>sigma <span class="ot">&lt;-</span> (<span class="fu">sd</span>(gene_ppp<span class="sc">$</span>x) <span class="sc">+</span> <span class="fu">sd</span>(gene_ppp<span class="sc">$</span>y))<span class="sc">/</span><span class="dv">2</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>iqr<span class="ot">&lt;-</span>(<span class="fu">IQR</span>(gene_ppp<span class="sc">$</span>x) <span class="sc">+</span> <span class="fu">IQR</span>(gene_ppp<span class="sc">$</span>y))<span class="sc">/</span><span class="dv">2</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>bandwidth <span class="ot">&lt;-</span> <span class="fl">0.9</span><span class="sc">*</span><span class="fu">min</span>(sigma, iqr)<span class="sc">*</span>gene_ppp<span class="sc">$</span>n<span class="sc">^</span>(<span class="sc">-</span><span class="dv">1</span><span class="sc">/</span><span class="dv">5</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>gene_intensity <span class="ot">&lt;-</span> <span class="fu">density.ppp</span>(gene_ppp, <span class="at">sigma=</span>bandwidth)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Побудова карти щільності</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(gene_intensity, <span class="at">main =</span> <span class="st">"Густота генеративних особин, екз/кв.м"</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="fu">points</span>(gene_ppp, <span class="at">pch=</span><span class="dv">19</span>, <span class="at">cex=</span><span class="fl">0.6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/kernel%20density%20plot-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Видима реалізація просторового процесу часто складається з накладених реалізацій менших процесів. Наприклад, ми не можемо стверджувати, що прегенеративні особини розподілені у просторі аналогічно генеративним. Перевірити це віулально можна, побудувавши окремі оцінки густоти.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>spp <span class="ot">&lt;-</span> <span class="fu">split</span>(ppp_object)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># spp &lt;- spatstat.geom::split.ppp(ppp_object)</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(spp[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>], <span class="at">main =</span> <span class="st">"Вікові групи"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/age%20groups%20plots-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># For both age groups</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">density</span>(spp[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>], <span class="at">sigma =</span> bandwidth),</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">main =</span> <span class="st">"Густота генеративних та</span><span class="sc">\n</span><span class="st">негенеративних особин"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/kernel%20densities%20per%20age-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="оцінка-стаціонарності" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="оцінка-стаціонарності"><span class="header-section-number">2.2</span> Оцінка стаціонарності</h2>
+<p>Друге припущення, яке перевіряється, полягає в оцінці <em>однорідності</em> (стаціонарності) пуассонівського процесу: кількість точок у будь-яких двох частинах області дослідження, що не перетинаються, є випадковими й незалежними змінними. Просторова версія <strong>тесту Колмогорова–Смірнова</strong> дозволяє перевірити, чи рівномірно розподілена кількість точок уздовж просторових осей <span class="math inline">\(x\)</span> або <span class="math inline">\(y\)</span>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Тест Колмогорова–Смірнова за віссю Х</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>ksx <span class="ot">&lt;-</span> <span class="fu">cdf.test</span>(ppp_object, <span class="st">"x"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>ksx</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Spatial Kolmogorov-Smirnov test of CSR in two dimensions
+
+data:  covariate 'x' evaluated at points of 'ppp_object' 
+     and transformed to uniform distribution under CSRI
+D = 0.07308, p-value = 0.4123
+alternative hypothesis: two-sided</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(ksx)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/Kolmogorov-Smirnov%20test-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Тест Колмогорова–Смірнова за віссю Y</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>ksy <span class="ot">&lt;-</span> <span class="fu">cdf.test</span>(ppp_object, <span class="st">"y"</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>ksy</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Spatial Kolmogorov-Smirnov test of CSR in two dimensions
+
+data:  covariate 'y' evaluated at points of 'ppp_object' 
+     and transformed to uniform distribution under CSRI
+D = 0.24446, p-value = 4.687e-08
+alternative hypothesis: two-sided</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(ksy)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/Kolmogorov-Smirnov%20test-2.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Нульова гіпотеза для тесту Колмогорова-Смірнова: кількість точок в межах будь-якої випадково обраної пари комірок — величина незалежна та розподілена випадково.</p>
+</div>
+</div>
+<p>Отримані значення D-статистики дають підстави зробити висновок, що розміщення особин досліджуваних рослин рівномірне відносно осі <span class="math inline">\(x\)</span> (<span class="math inline">\(p \geq 0.05\)</span>, нема підстав відхилити нульову гіпотезу), але не є стаціонарним відносно осі <span class="math inline">\(y\)</span> (<span class="math inline">\(p \leq 0.05\)</span>, змушені відхилити нульову гіпотезу). Зауважимо, однак, що тест на стаціонарність доречно виконувати лише за умови, що у тесті <span class="math inline">\(χ²\)</span> на CSR нульову гіпотезу не відхиляють (тобто в нашому випадку його використання було не цілком виправданим).</p>
+<p><strong>Тест Кларка-Еванса</strong> дозволяє одночансо оцінити відповідність розподілу пуасcонівському процесові (<span class="math inline">\(R = 1\)</span>, нульова гіпотеза тесту), рівномірному (<span class="math inline">\(R \geq 1\)</span>) та агрегованому (<span class="math inline">\(R \leq 1\)</span>) типам розподілу точкових подій.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">clarkevans.test</span>(ppp_object)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Clark-Evans test
+    Donnelly correction
+    Z-test
+
+data:  ppp_object
+R = 0.88561, p-value = 0.005973
+alternative hypothesis: two-sided</code></pre>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Зверніть увагу: нульова гіпотеза про CSR мусить бути прийнята за умови <span class="math inline">\(p \geq 0.05\)</span>, незалежно від значення критерію! Якщо ж ми змушені відхилити <span class="math inline">\(H_0\)</span>, орієнтуючись на рівень значущості, то значення критерію стають такими, що можуть трактуватися.</p>
+</div>
+</div>
+</section>
+<section id="перевірка-гіпотези-про-complete-spatial-randomness-crs" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="перевірка-гіпотези-про-complete-spatial-randomness-crs"><span class="header-section-number">2.3</span> Перевірка гіпотези про Complete Spatial Randomness (CRS)</h2>
+<p><strong>Тест</strong> <span class="math inline">\(χ²\)</span> для CSR з використанням чисельності точок у квадратах (продовження методу квадратів):</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>quadrat_test_result <span class="ot">&lt;-</span> <span class="fu">quadrat.test</span>(ppp_object, <span class="at">nx =</span> <span class="dv">9</span>, <span class="at">ny =</span> <span class="dv">9</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Some expected counts are small; chi^2 approximation may be inaccurate</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(quadrat_test_result<span class="sc">$</span>expected , <span class="dv">2</span>) <span class="co"># Частоти Пуассона</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81
+[16] 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81
+[31] 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81
+[46] 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81
+[61] 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81 1.81
+[76] 1.81 1.81 1.81 1.81 1.81 1.81</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>quadrat_test_result</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Chi-squared test of CSR using quadrat counts
+
+data:  ppp_object
+X2 = 127.96, df = 80, p-value = 0.001064
+alternative hypothesis: two.sided
+
+Quadrats: 9 by 9 grid of tiles</code></pre>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Нульова гіпотеза для критерію <span class="math inline">\(χ²\)</span>: кількість точок у комірці не відрізняється від очікуваної в середньому.</p>
+</div>
+</div>
+<p>Як бачимо, результати тесту змушують нас відхилити нульову гіпотезу (<span class="math inline">\(p \leq 0.05\)</span>), отже, розподіл не відповідає пуассонівській моделі повної просторової випадковості.</p>
+<p><strong>Критерій Ріплі</strong> дає змогу відповісти на питання про характер розподілу графічно, порівнюючи симуляцію із заданими параметрами (очікування) з фактичним спостереженням.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># K-тест Ріплі для порівняння точкових процесів</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>ripK <span class="ot">&lt;-</span> <span class="fu">Kcross</span>(ppp_object)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(ripK, <span class="at">main =</span> <span class="st">"K-тест Ріплі"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Нульовою гіпотезою є пуассонівський процес — лінія спостережуваного на графіку збігається з очікуванням.</p>
+<p>Якщо лінія спостережуваного лежить вище лінії очікування — припускаємо кластеризацію (групування). Якщо нижче — рівномірність (взаємоуникання).</p>
+</div>
+</div>
+</section>
+<section id="порівняння-груп" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="порівняння-груп"><span class="header-section-number">2.4</span> Порівняння груп</h2>
+<p>Важливою додатковою можливістю є побудова карт просторово зумовленого відносного ризику (наприклад, щоб позначити області, де частка хворих особин перевищила певний поріг). Наприклад, на рисунку нижче подано карту розподілу домінантних вікових груп горицвіту весняного, яка дозволяє легко виділити фрагменти території, де <span class="math inline">\(p = n_{\text{pre}} / n_{\text{gen}} \ &gt; 0.5\)</span>, тобто кількість ювенільних особин <span class="math inline">\(n_{\text{pre}}\)</span> перевищує кількість генеративних особин <span class="math inline">\(n_{\text{gen}}\)</span> :</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># обчислимо ймовірність появи особин віку pre</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">relrisk</span>(ppp_object, <span class="fl">0.5</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co"># побудуємо карту частки групи pre</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>  p,</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">main=</span><span class="st">"Частка ювенільних особин"</span>,</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">col=</span><span class="fu">colorRampPalette</span>(<span class="fu">c</span>(<span class="st">"antiquewhite"</span>, <span class="st">"aquamarine3"</span>, <span class="st">"navyblue"</span>))(<span class="dv">100</span>)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a><span class="co"># додамо ізолінії</span></span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a><span class="fu">contour</span>(p, </span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>        <span class="at">nlevels =</span> <span class="dv">5</span>, </span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>        <span class="at">lwd =</span> <span class="fu">seq</span>(<span class="at">from =</span> <span class="fl">0.1</span>, <span class="at">to =</span> <span class="dv">3</span>, <span class="at">length.out =</span> <span class="dv">5</span>), </span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>        <span class="at">add =</span> T)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="spatstat_mk_files/figure-html/intensity%20plot-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="підсумуємо" class="level1" data-number="3">
+<h1 data-number="3"><span class="header-section-number">3</span> Підсумуємо</h1>
+<p>Аналіз просторових точкових процесів є одним із варіантів просторової статисики, що заточений під виявлення закономірностей просторового розташування подій, а не варіювання кількісних значень у просторі.</p>
+<p>Основою аналізу просторових точкових процесів є тестування гіпотези <em>Complete Spatial Randomness (CSR)</em> шляхом перевірки умови, що кількість точок у будь-якій із непересічних ділянок простору W є незалежною випадковою величиною (<em>Пуассонівський процес</em>). У більшості практичних тестів, CSR є нульовою гіпотезою.</p>
+</section>
+<section id="корисні-посилання" class="level1" data-number="4">
+<h1 data-number="4"><span class="header-section-number">4</span> Корисні посилання</h1>
+<p><a href="https://spatstat.org/">Spatstat: analysing spatial point patterns</a></p>
+<p>Moraga, Paula. (2023). <a href="https://www.paulamoraga.com/book-spatial/index.html">Spatial Statistics for Data Science: Theory and Practice with R.</a></p>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp('/' + window.location.host + '/');
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+          // target, if specified
+          link.setAttribute("target", "_blank");
+          if (link.getAttribute("rel") === null) {
+            link.setAttribute("rel", "noopener");
+          }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
